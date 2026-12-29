@@ -30,6 +30,7 @@ public static class GymAdminEndpoints
         admin.MapEquipment();
         admin.MapExpenses();
         admin.MapReports();
+        admin.MapNews();
     }
 
     /// <summary>A group that needs View to read and Manage to change. Read from the database, so role edits apply at once.</summary>

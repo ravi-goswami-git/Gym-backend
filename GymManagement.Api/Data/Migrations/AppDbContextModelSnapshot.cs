@@ -134,6 +134,12 @@ namespace GymManagement.Api.Data.Migrations
                             AdminRoleId = 1,
                             Area = "Reports",
                             Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "News",
+                            Level = "Manage"
                         });
                 });
 
@@ -450,6 +456,51 @@ namespace GymManagement.Api.Data.Migrations
                     b.HasIndex("GymId", "BranchId");
 
                     b.ToTable("Equipment");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.EquipmentEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Cost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("HappenedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("NextServiceOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "EquipmentId");
+
+                    b.HasIndex("GymId", "HappenedOn");
+
+                    b.ToTable("EquipmentEvents");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Expense", b =>
@@ -854,6 +905,43 @@ namespace GymManagement.Api.Data.Migrations
                     b.ToTable("PlatformPlans");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Post", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime?>("ForDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Image")
+                        .HasColumnType("mediumblob");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("PostedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "PostedAt");
+
+                    b.ToTable("Posts");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.ProgressRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1209,6 +1297,24 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("Branch");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.EquipmentEvent", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Equipment", "Equipment")
+                        .WithMany("History")
+                        .HasForeignKey("GymId", "EquipmentId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Expense", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
@@ -1377,6 +1483,15 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("ReceivedByUser");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Post", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.ProgressRecord", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
@@ -1465,6 +1580,11 @@ namespace GymManagement.Api.Data.Migrations
             modelBuilder.Entity("GymManagement.Api.Data.Entities.DietPlan", b =>
                 {
                     b.Navigation("Meals");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Equipment", b =>
+                {
+                    b.Navigation("History");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.WorkoutPlan", b =>

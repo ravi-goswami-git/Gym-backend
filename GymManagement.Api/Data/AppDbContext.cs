@@ -38,7 +38,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
     public DbSet<DietMeal> DietMeals => Set<DietMeal>();
     public DbSet<ProgressRecord> ProgressRecords => Set<ProgressRecord>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<EquipmentEvent> EquipmentEvents => Set<EquipmentEvent>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<Post> Posts => Set<Post>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
     {
@@ -117,7 +119,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
         model.Entity<WorkoutPlan>().Property(w => w.Notes).HasMaxLength(2000);
         model.Entity<DietPlan>().Property(d => d.Notes).HasMaxLength(2000);
         model.Entity<DietMeal>().Property(d => d.Items).HasMaxLength(1000);
+        model.Entity<EquipmentEvent>(e =>
+        {
+            e.HasIndex(x => new { x.GymId, x.HappenedOn });
+            e.Property(x => x.Details).HasMaxLength(1000);
+        });
         model.Entity<Expense>().HasIndex(e => new { e.GymId, e.SpentOn });
+        model.Entity<Post>(post =>
+        {
+            post.HasIndex(p => new { p.GymId, p.PostedAt });
+            post.Property(p => p.Body).HasMaxLength(2000);
+            post.Property(p => p.Image).HasColumnType("mediumblob");
+        });
 
         SeparateGyms(model);
     }
