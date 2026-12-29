@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="GymManagement.Api/GymManagement.Api.csproj" />
+  <Project Path="GymManagement.LoadBalancer/GymManagement.LoadBalancer.csproj" />
+  <Project Path="GymManagement.Tests/GymManagement.Tests.csproj" />
+</Solution>

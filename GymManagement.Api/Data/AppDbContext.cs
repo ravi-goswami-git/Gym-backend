@@ -1,0 +1,236 @@
+using GymManagement.Api.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace GymManagement.Api.Data;
+
+/// <summary>The signed-in user's gym. Null for a Super Admin or when nobody is signed in.</summary>
+public interface ICurrentGym
+{
+    int? GymId { get; }
+}
+
+public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym currentGym) : DbContext(options)
+{
+    // Query filters must read this through the context so that EF evaluates it on every query.
+    private int? CurrentGymId => currentGym.GymId;
+
+    public DbSet<PlatformPlan> PlatformPlans => Set<PlatformPlan>();
+    public DbSet<AdminRole> AdminRoles => Set<AdminRole>();
+    public DbSet<Gym> Gyms => Set<Gym>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<Trainer> Trainers => Set<Trainer>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<Attendance> Attendances => Set<Attendance>();
+    public DbSet<MembershipPlan> MembershipPlans => Set<MembershipPlan>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<GymClass> GymClasses => Set<GymClass>();
+    public DbSet<ClassSession> ClassSessions => Set<ClassSession>();
+    public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
+    public DbSet<WorkoutPlan> WorkoutPlans => Set<WorkoutPlan>();
+    public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
+    public DbSet<DietPlan> DietPlans => Set<DietPlan>();
+    public DbSet<DietMeal> DietMeals => Set<DietMeal>();
+    public DbSet<ProgressRecord> ProgressRecords => Set<ProgressRecord>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<Expense> Expenses => Set<Expense>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
+    {
+        configuration.Properties<string>().HaveMaxLength(200);
+        configuration.Properties<decimal>().HavePrecision(12, 2);
+        configuration.Properties<Enum>().HaveConversion<string>().HaveMaxLength(20);
+        configuration.Properties<DateTime>().HaveConversion<UtcConverter>();
+        // MySql.EntityFrameworkCore 10.0.12 writes these types but cannot read them back.
+        configuration.Properties<DateOnly>().HaveConversion<DateConverter>().HaveColumnType("date");
+        configuration.Properties<TimeOnly>().HaveConversion<TimeConverter>().HaveColumnType("time");
+    }
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<PlatformPlan>().HasIndex(p => p.Name).IsUnique();
+
+        model.Entity<AdminRole>(role =>
+        {
+            role.HasIndex(r => r.Name).IsUnique();
+            role.HasData(new AdminRole { Id = 1, Name = "Full Access", Description = "Everything in the gym." });
+        });
+        model.Entity<AdminRoleAccess>(access =>
+        {
+            access.HasKey(a => new { a.AdminRoleId, a.Area });
+            access.HasData(Enum.GetValues<AccessArea>()
+                .Select(area => new AdminRoleAccess { AdminRoleId = 1, Area = area, Level = AccessLevel.Manage }));
+        });
+
+        model.Entity<Gym>().HasQueryFilter(g => CurrentGymId == null || g.Id == CurrentGymId);
+
+        model.Entity<AppUser>(user =>
+        {
+            // Open when no gym is set: sign-in and Super Admin screens need every user.
+            user.HasQueryFilter(u => CurrentGymId == null || u.GymId == CurrentGymId);
+            user.HasIndex(u => u.Email).IsUnique();
+            user.ToTable(t => t.HasCheckConstraint("CK_Users_GymMatchesRole",
+                "(Role = 'SuperAdmin') = (GymId IS NULL)"));
+        });
+
+        model.Entity<Member>(member =>
+        {
+            member.HasIndex(m => m.UserId).IsUnique();
+            member.HasIndex(m => new { m.GymId, m.MemberCode }).IsUnique();
+            member.Property(m => m.MedicalNotes).HasMaxLength(2000);
+        });
+
+        model.Entity<Attendance>().HasIndex(a => new { a.GymId, a.CheckInAt });
+        model.Entity<MembershipPlan>().ToTable(t =>
+            t.HasCheckConstraint("CK_MembershipPlans_Values", "DurationMonths > 0 AND Price >= 0"));
+        model.Entity<Membership>(membership =>
+        {
+            membership.HasIndex(m => new { m.GymId, m.EndDate });
+            membership.ToTable(t => t.HasCheckConstraint("CK_Memberships_Dates", "EndDate >= StartDate"));
+        });
+        model.Entity<Invoice>(invoice =>
+        {
+            invoice.HasIndex(i => new { i.GymId, i.InvoiceNumber }).IsUnique();
+            invoice.HasIndex(i => new { i.GymId, i.IssuedOn });
+            invoice.ToTable(t => t.HasCheckConstraint("CK_Invoices_Total",
+                "Total >= 0 AND Total = Subtotal - Discount + Tax"));
+        });
+        model.Entity<Payment>(payment =>
+        {
+            payment.HasIndex(p => new { p.GymId, p.PaidAt });
+            payment.ToTable(t => t.HasCheckConstraint("CK_Payments_Amount", "Amount > 0"));
+        });
+
+        model.Entity<ClassSession>(session =>
+        {
+            session.HasIndex(s => new { s.GymId, s.StartsAt });
+            session.ToTable(t => t.HasCheckConstraint("CK_ClassSessions_Values",
+                "EndsAt > StartsAt AND Capacity > 0"));
+        });
+        model.Entity<ClassBooking>().HasIndex(b => new { b.ClassSessionId, b.MemberId }).IsUnique();
+
+        model.Entity<WorkoutPlan>().Property(w => w.Notes).HasMaxLength(2000);
+        model.Entity<DietPlan>().Property(d => d.Notes).HasMaxLength(2000);
+        model.Entity<DietMeal>().Property(d => d.Items).HasMaxLength(1000);
+        model.Entity<Expense>().HasIndex(e => new { e.GymId, e.SpentOn });
+
+        SeparateGyms(model);
+    }
+
+    private void SeparateGyms(ModelBuilder model)
+    {
+        foreach (var entity in model.Model.GetEntityTypes().ToList())
+        {
+            foreach (var foreignKey in entity.GetForeignKeys().ToList())
+            {
+                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+
+                // (GymId, XId) -> (GymId, Id): the database itself refuses links between gyms.
+                var principal = foreignKey.PrincipalEntityType;
+                if (IsGymOwned(entity.ClrType) && IsGymOwned(principal.ClrType))
+                {
+                    IReadOnlyList<IMutableProperty> gymKey =
+                        [principal.FindProperty(nameof(IGymOwned.GymId))!, principal.FindProperty(nameof(IGymOwned.Id))!];
+                    var key = principal.FindKey(gymKey) ?? principal.AddKey(gymKey)!;
+                    foreignKey.SetProperties(
+                        [entity.FindProperty(nameof(IGymOwned.GymId))!, foreignKey.Properties[0]], key);
+                }
+            }
+
+            if (IsGymOwned(entity.ClrType))
+            {
+                typeof(AppDbContext)
+                    .GetMethod(nameof(ConfigureGymOwned), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .MakeGenericMethod(entity.ClrType)
+                    .Invoke(this, [model]);
+            }
+        }
+    }
+
+    private static bool IsGymOwned(Type type) => typeof(IGymOwned).IsAssignableFrom(type);
+
+    private void ConfigureGymOwned<T>(ModelBuilder model) where T : class, IGymOwned
+    {
+        model.Entity<T>().HasQueryFilter(e => e.GymId == CurrentGymId);
+        model.Entity<T>().HasOne<Gym>().WithMany().HasForeignKey(e => e.GymId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        GuardGym();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        GuardGym();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>Gives new records the current gym and refuses any write to another gym's records.</summary>
+    private void GuardGym()
+    {
+        var changed = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+
+        foreach (var entry in changed)
+        {
+            if (entry.Entity is IGymOwned owned)
+            {
+                var gymId = CurrentGymId
+                    ?? throw new InvalidOperationException($"Cannot save {entry.Metadata.ClrType.Name} without a current gym.");
+                if (entry.State == EntityState.Added && owned.GymId == 0)
+                {
+                    owned.GymId = gymId;
+                }
+
+                if (owned.GymId != gymId)
+                {
+                    throw OtherGym(entry.Metadata.ClrType);
+                }
+            }
+            else if (entry.Entity is AppUser user && CurrentGymId is { } gymId)
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    user.GymId ??= gymId;
+                }
+
+                if (user.GymId != gymId)
+                {
+                    throw OtherGym(entry.Metadata.ClrType);
+                }
+            }
+        }
+    }
+
+    private static InvalidOperationException OtherGym(Type type) =>
+        new($"Refused to save {type.Name}: it belongs to another gym.");
+
+    private class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private class DateConverter() : ValueConverter<DateOnly, DateTime>(
+        v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+
+    private class TimeConverter() : ValueConverter<TimeOnly, TimeSpan>(
+        v => v.ToTimeSpan(), v => TimeOnly.FromTimeSpan(v));
+}
+
+/// <summary>Lets "dotnet ef" build the model without secrets or a running database.</summary>
+public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
+{
+    public AppDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseMySQL("Server=localhost;Database=gym_management").Options, new NoGym());
+
+    private class NoGym : ICurrentGym
+    {
+        public int? GymId => null;
+    }
+}
