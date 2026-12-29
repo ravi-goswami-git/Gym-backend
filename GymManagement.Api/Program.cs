@@ -18,8 +18,8 @@ DotEnv.Load(".env");
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 
-var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("Set ConnectionStrings:Default. See README.md.");
+var connectionString = builder.Configuration["ConnectionStrings"]
+    ?? throw new InvalidOperationException("Set ConnectionStrings. See README.md.");
 var jwtKey = Tokens.ReadKey(builder.Configuration);
 
 services.AddOpenApi();
@@ -88,6 +88,7 @@ api.MapAuth();
 api.MapSuperAdmin();
 api.MapGymAdmin();
 api.MapExpiry();
+api.MapMemberNews();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

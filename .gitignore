@@ -5,3 +5,7 @@ obj/
 .env
 .env.*
 TestResults/
+GymManagement.Tests*
+GymManagement.Tests
+GymManagement.slnx
+GymManagement.slnx*
