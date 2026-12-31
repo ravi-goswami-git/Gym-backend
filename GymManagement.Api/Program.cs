@@ -4,8 +4,7 @@ using GymManagement.Api.Auth;
 using GymManagement.Api.Common;
 using GymManagement.Api.Data;
 using GymManagement.Api.Data.Entities;
-using GymManagement.Api.GymAdmin;
-using GymManagement.Api.SuperAdmin;
+using GymManagement.Api.Filters;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -24,13 +23,23 @@ var jwtKey = Tokens.ReadKey(builder.Configuration);
 
 services.AddOpenApi();
 services.AddProblemDetails();
-services.AddValidation();
-services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+var enumNames = new JsonStringEnumConverter(allowIntegerValues: false);
+services.AddControllers(o => o.Filters.Add<ErrorFilter>()).AddJsonOptions(o =>
+{
+    // For what the API receives.
+    o.JsonSerializerOptions.Converters.Add(enumNames);
+    o.AllowInputFormatterExceptionMessages = false;
+});
+// For what the API returns.
+services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(enumNames));
 
 services.AddHttpContextAccessor();
 services.AddScoped<CurrentGym>();
 services.AddScoped<ICurrentGym>(s => s.GetRequiredService<CurrentGym>());
-services.AddDbContext<AppDbContext>(o => o.UseMySQL(connectionString));
+var tenants = new Tenants(connectionString);
+services.AddSingleton(tenants);
+// The signed-in user's gym decides which database a request uses.
+services.AddDbContext<AppDbContext>((s, o) => o.UseMySQL(tenants.ConnectionFor(s.GetRequiredService<CurrentGym>().Slug)));
 
 services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 services.AddSingleton(new Tokens(jwtKey));
@@ -53,9 +62,9 @@ services.AddHealthChecks();
 services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy(AuthEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+    o.AddPolicy(SharedLoginLimitAttribute.Policy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = SharedLoginLimit.PerMinute, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = SharedLoginLimitAttribute.PerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
 services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -83,18 +92,14 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health").AllowAnonymous();
-var api = app.MapGroup("").AddEndpointFilter(ErrorHandler.Handle);
-api.MapAuth();
-api.MapSuperAdmin();
-api.MapGymAdmin();
-api.MapExpiry();
-api.MapMemberNews();
+app.MapControllers();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    if (app.Environment.IsDevelopment())
+    // In production, start once with --migrate after each update.
+    if (app.Environment.IsDevelopment() || args.Contains("--migrate"))
     {
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        await tenants.PrepareAll();
     }
 
     await FirstSuperAdmin.EnsureAsync(scope.ServiceProvider, app.Configuration);

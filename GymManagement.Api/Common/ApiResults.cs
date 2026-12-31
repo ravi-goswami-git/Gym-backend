@@ -4,8 +4,6 @@ using MySql.Data.MySqlClient;
 
 namespace GymManagement.Api.Common;
 
-public record SavedResponse(int Id);
-
 public static class ApiResults
 {
     /// <summary>Returns the problem to show, or null when saved.</summary>

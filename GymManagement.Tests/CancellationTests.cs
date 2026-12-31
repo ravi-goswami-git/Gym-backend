@@ -1,5 +1,6 @@
+using GymManagement.Api.Controllers;
 using GymManagement.Api.Data.Entities;
-using GymManagement.Api.GymAdmin;
+using GymManagement.Api.Dtos;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
@@ -71,14 +72,14 @@ public class CancellationTests(TestDatabase database) : IClassFixture<TestDataba
     private async Task<int?> CancelInvoice(Invoice invoice)
     {
         await using var db = database.Open(invoice.GymId);
-        return ((IStatusCodeHttpResult)await PaymentEndpoints.CancelInvoice(invoice.Id, db, default)).StatusCode;
+        return ((IStatusCodeHttpResult)await new InvoicesController(db).CancelInvoice(invoice.Id, default)).StatusCode;
     }
 
     private async Task<int?> SetStatus(Invoice invoice, MembershipStatus status)
     {
         await using var db = database.Open(invoice.GymId);
-        return ((IStatusCodeHttpResult)await MembershipEndpoints.UpdateMembership(
-            invoice.MembershipId!.Value, new MembershipRequest(End, status), db, default)).StatusCode;
+        return ((IStatusCodeHttpResult)await new MembershipsController(db).UpdateMembership(
+            invoice.MembershipId!.Value, new MembershipRequest(End, status), default)).StatusCode;
     }
 
     private async Task<(MembershipStatus, bool)> Read(Invoice invoice)
