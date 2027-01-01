@@ -1,16 +1,9 @@
+using GymManagement.Api.Data.Converters;
 using GymManagement.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GymManagement.Api.Data;
-
-/// <summary>The signed-in user's gym. Null for a Super Admin or when nobody is signed in.</summary>
-public interface ICurrentGym
-{
-    int? GymId { get; }
-}
 
 public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym currentGym) : DbContext(options)
 {
@@ -41,6 +34,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
     public DbSet<EquipmentEvent> EquipmentEvents => Set<EquipmentEvent>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<RefusedEntry> RefusedEntries => Set<RefusedEntry>();
+    public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Leave> Leaves => Set<Leave>();
+    public DbSet<Payslip> Payslips => Set<Payslip>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<TrainerAttendance> TrainerAttendances => Set<TrainerAttendance>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<GymPayment> GymPayments => Set<GymPayment>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
     {
@@ -69,7 +74,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
                 .Select(area => new AdminRoleAccess { AdminRoleId = 1, Area = area, Level = AccessLevel.Manage }));
         });
 
-        model.Entity<Gym>().HasQueryFilter(g => CurrentGymId == null || g.Id == CurrentGymId);
+        model.Entity<Gym>(gym =>
+        {
+            gym.HasQueryFilter(g => CurrentGymId == null || g.Id == CurrentGymId);
+            gym.HasIndex(g => g.Slug).IsUnique();
+            gym.Property(g => g.Slug).HasMaxLength(40);
+            gym.Property(g => g.InvoicePrefix).HasDefaultValue("INV");
+        });
+        model.Entity<GymPayment>().HasQueryFilter(p => CurrentGymId == null || p.GymId == CurrentGymId);
+        model.Entity<AuditLog>(log =>
+        {
+            log.HasQueryFilter(a => CurrentGymId == null || a.GymId == CurrentGymId);
+            log.HasIndex(a => new { a.GymId, a.At });
+            log.Property(a => a.Details).HasMaxLength(AuditTrail.MaxDetails);
+        });
 
         model.Entity<AppUser>(user =>
         {
@@ -87,6 +105,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
             member.Property(m => m.MedicalNotes).HasMaxLength(2000);
         });
 
+        model.Entity<Trainer>().HasIndex(t => t.UserId).IsUnique();
+        model.Entity<TrainerAttendance>().HasIndex(a => new { a.GymId, a.CheckInAt });
         model.Entity<Attendance>().HasIndex(a => new { a.GymId, a.CheckInAt });
         model.Entity<MembershipPlan>().ToTable(t =>
             t.HasCheckConstraint("CK_MembershipPlans_Values", "DurationMonths > 0 AND Price >= 0"));
@@ -123,6 +143,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
         {
             e.HasIndex(x => new { x.GymId, x.HappenedOn });
             e.Property(x => x.Details).HasMaxLength(1000);
+        });
+        model.Entity<Refund>().ToTable(t => t.HasCheckConstraint("CK_Refunds_Amount", "Amount > 0"));
+        model.Entity<RefusedEntry>().HasIndex(r => new { r.GymId, r.At });
+        model.Entity<Lead>(lead =>
+        {
+            lead.HasIndex(l => new { l.GymId, l.FollowUpOn });
+            lead.Property(l => l.Notes).HasMaxLength(2000);
+        });
+        model.Entity<Leave>().ToTable(t => t.HasCheckConstraint("CK_Leaves_Values",
+            "ToDate >= FromDate AND (EmployeeId IS NULL) <> (TrainerId IS NULL)"));
+        model.Entity<Payslip>(payslip =>
+        {
+            payslip.HasIndex(p => new { p.EmployeeId, p.Month }).IsUnique();
+            payslip.HasIndex(p => new { p.TrainerId, p.Month }).IsUnique();
+            payslip.ToTable(t => t.HasCheckConstraint("CK_Payslips_Values",
+                "Basic + Extra >= Deductions AND (EmployeeId IS NULL) <> (TrainerId IS NULL)"));
         });
         model.Entity<Expense>().HasIndex(e => new { e.GymId, e.SpentOn });
         model.Entity<Post>(post =>
@@ -179,10 +215,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    /// <summary>Also writes the audit log, in the same transaction, so no change is saved without its record.</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         GuardGym();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var changes = AuditTrail.Read(ChangeTracker, currentGym.UserId);
+        if (changes.Count == 0)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var own = Database.CurrentTransaction == null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        AuditLogs.AddRange(AuditTrail.Finish(changes));
+        await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (own != null)
+        {
+            await own.CommitAsync(cancellationToken);
+        }
+
+        return saved;
     }
 
     /// <summary>Gives new records the current gym and refuses any write to another gym's records.</summary>
@@ -225,25 +277,4 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentGym cu
 
     private static InvalidOperationException OtherGym(Type type) =>
         new($"Refused to save {type.Name}: it belongs to another gym.");
-
-    private class UtcConverter() : ValueConverter<DateTime, DateTime>(
-        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
-
-    private class DateConverter() : ValueConverter<DateOnly, DateTime>(
-        v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
-
-    private class TimeConverter() : ValueConverter<TimeOnly, TimeSpan>(
-        v => v.ToTimeSpan(), v => TimeOnly.FromTimeSpan(v));
-}
-
-/// <summary>Lets "dotnet ef" build the model without secrets or a running database.</summary>
-public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
-{
-    public AppDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseMySQL("Server=localhost;Database=gym_management").Options, new NoGym());
-
-    private class NoGym : ICurrentGym
-    {
-        public int? GymId => null;
-    }
 }

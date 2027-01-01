@@ -9,19 +9,10 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GymManagement.Api.Auth;
 
-public class CurrentGym(IHttpContextAccessor http) : ICurrentGym
-{
-    private int? actingGymId;
-
-    /// <summary>Lets a Super Admin endpoint write one gym's records for the rest of this request.</summary>
-    public void ActAs(int gymId) => actingGymId = gymId;
-
-    public int? GymId => actingGymId ?? (int.TryParse(http.HttpContext?.User.FindFirstValue(Tokens.GymClaim), out var id) ? id : null);
-}
-
 public class Tokens(SymmetricSecurityKey key)
 {
     public const string GymClaim = "gym";
+    public const string SlugClaim = "slug";
     public const string MustChangePasswordClaim = "mcp";
     private const string VersionClaim = "ver";
     private const string Issuer = "gym-management";
@@ -47,6 +38,7 @@ public class Tokens(SymmetricSecurityKey key)
         if (user.GymId is { } gymId)
         {
             claims[GymClaim] = gymId.ToString();
+            claims[SlugClaim] = user.Gym!.Slug!;
         }
 
         if (user.MustChangePassword)
@@ -85,10 +77,18 @@ public class Tokens(SymmetricSecurityKey key)
         var principal = context.Principal!;
         var id = int.Parse(principal.FindFirstValue("sub")!);
         var version = int.Parse(principal.FindFirstValue(VersionClaim)!);
+        var slug = principal.FindFirstValue(SlugClaim);
+        if (slug != null)
+        {
+            // The request has no user yet, so this points it at the gym's own database.
+            context.HttpContext.RequestServices.GetRequiredService<CurrentGym>().ActAs(int.Parse(principal.FindFirstValue(GymClaim)!), slug);
+        }
+
         var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
 
         var allowed = await db.Users.AnyAsync(u =>
-            u.Id == id && u.IsActive && u.TokenVersion == version && (u.GymId == null || u.Gym!.IsActive),
+            // The main database is only for Super Admins.
+            u.Id == id && u.IsActive && u.TokenVersion == version && (slug == null ? u.Role == UserRole.SuperAdmin : u.Gym!.IsActive),
             context.HttpContext.RequestAborted);
         if (!allowed)
         {

@@ -5,8 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GymManagement.Tests;
 
-public record FixedGym(int? GymId) : ICurrentGym;
-
 /// <summary>A new MySQL database for one test class, dropped afterwards.</summary>
 public class TestDatabase : IAsyncLifetime
 {
@@ -15,20 +13,27 @@ public class TestDatabase : IAsyncLifetime
     public string ConnectionString { get; } =
         (Environment.GetEnvironmentVariable("GYM_TEST_DB")
             ?? throw new InvalidOperationException("Set GYM_TEST_DB to a MySQL server, for example: Server=localhost;User=root;Password=..."))
-        + $";Database=gym_test_{Guid.NewGuid():N}";
+        + $";Database=gym_test_{Guid.NewGuid().ToString("N")[..12]}";
+
+    public Tenants Tenants => new(ConnectionString);
 
     public AppDbContext Open(int? gymId = null) =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseMySQL(ConnectionString).Options, new FixedGym(gymId));
 
     public async Task InitializeAsync()
     {
-        await using var db = Open();
-        await db.Database.MigrateAsync();
+        await Tenants.CreateDatabase();
     }
 
     public async Task DisposeAsync()
     {
         await using var db = Open();
+        foreach (var slug in await db.Gyms.Where(g => g.Slug != null).Select(g => g.Slug).ToListAsync())
+        {
+            await using var tenant = Tenants.Open(slug);
+            await tenant.Database.EnsureDeletedAsync();
+        }
+
         await db.Database.EnsureDeletedAsync();
     }
 

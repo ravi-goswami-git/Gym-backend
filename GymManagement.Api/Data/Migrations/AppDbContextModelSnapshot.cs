@@ -140,6 +140,36 @@ namespace GymManagement.Api.Data.Migrations
                             AdminRoleId = 1,
                             Area = "News",
                             Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "Leads",
+                            Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "Staff",
+                            Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "Inventory",
+                            Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "Settings",
+                            Level = "Manage"
+                        },
+                        new
+                        {
+                            AdminRoleId = 1,
+                            Area = "AuditLog",
+                            Level = "Manage"
                         });
                 });
 
@@ -236,6 +266,45 @@ namespace GymManagement.Api.Data.Migrations
                     b.HasIndex("GymId", "MemberId");
 
                     b.ToTable("Attendances");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int?>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Record")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "At");
+
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Branch", b =>
@@ -418,6 +487,57 @@ namespace GymManagement.Api.Data.Migrations
                     b.ToTable("DietPlans");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Employee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("JoinedOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("MonthlySalary")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Shift")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "BranchId");
+
+                    b.ToTable("Employees");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Equipment", b =>
                 {
                     b.Property<int>("Id")
@@ -528,8 +648,20 @@ namespace GymManagement.Api.Data.Migrations
                     b.Property<int>("GymId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Method")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<DateTime>("SpentOn")
                         .HasColumnType("date");
+
+                    b.Property<string>("Vendor")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
 
                     b.HasKey("Id");
 
@@ -557,7 +689,20 @@ namespace GymManagement.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<string>("InvoicePrefix")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasDefaultValue("INV");
+
                     b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsPending")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsTrial")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Name")
@@ -575,6 +720,14 @@ namespace GymManagement.Api.Data.Migrations
                     b.Property<int>("PlatformPlanId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Slug")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal>("TaxPercent")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -583,6 +736,9 @@ namespace GymManagement.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PlatformPlanId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
 
                     b.ToTable("Gyms");
                 });
@@ -616,6 +772,73 @@ namespace GymManagement.Api.Data.Migrations
                     b.HasIndex("GymId", "BranchId");
 
                     b.ToTable("GymClasses");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.GymPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Cycle")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("PaidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId");
+
+                    b.ToTable("GymPayments");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Holiday", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId");
+
+                    b.ToTable("Holidays");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Invoice", b =>
@@ -680,6 +903,120 @@ namespace GymManagement.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Lead", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FollowUpOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InterestedIn")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "BranchId");
+
+                    b.HasIndex("GymId", "EmployeeId");
+
+                    b.HasIndex("GymId", "FollowUpOn");
+
+                    b.HasIndex("GymId", "MemberId");
+
+                    b.ToTable("Leads");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Leave", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("TrainerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "EmployeeId");
+
+                    b.HasIndex("GymId", "TrainerId");
+
+                    b.ToTable("Leaves", t =>
+                        {
+                            t.HasCheckConstraint("CK_Leaves_Values", "ToDate >= FromDate AND (EmployeeId IS NULL) <> (TrainerId IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Member", b =>
                 {
                     b.Property<int>("Id")
@@ -704,6 +1041,10 @@ namespace GymManagement.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<string>("FitnessGoal")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("Gender")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
@@ -724,6 +1065,10 @@ namespace GymManagement.Api.Data.Migrations
 
                     b.Property<string>("MemberCode")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("PreferredTime")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
@@ -755,6 +1100,16 @@ namespace GymManagement.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FreezeReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("FrozenDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FrozenOn")
                         .HasColumnType("date");
 
                     b.Property<int>("GymId")
@@ -803,6 +1158,9 @@ namespace GymManagement.Api.Data.Migrations
                         .HasColumnType("varchar(200)");
 
                     b.Property<int>("DurationMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FreezeDays")
                         .HasColumnType("int");
 
                     b.Property<int>("GymId")
@@ -873,11 +1231,66 @@ namespace GymManagement.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Payslip", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Basic")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("Deductions")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Extra")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("TrainerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "Month")
+                        .IsUnique();
+
+                    b.HasIndex("GymId", "EmployeeId");
+
+                    b.HasIndex("GymId", "TrainerId");
+
+                    b.HasIndex("TrainerId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("Payslips", t =>
+                        {
+                            t.HasCheckConstraint("CK_Payslips_Values", "Basic + Extra >= Deductions AND (EmployeeId IS NULL) <> (TrainerId IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.PlatformPlan", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("AnnualPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("tinyint(1)");
@@ -896,6 +1309,10 @@ namespace GymManagement.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
+
+                    b.Property<decimal?>("QuarterlyPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
 
                     b.HasKey("Id");
 
@@ -940,6 +1357,47 @@ namespace GymManagement.Api.Data.Migrations
                     b.HasIndex("GymId", "PostedAt");
 
                     b.ToTable("Posts");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Product", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<decimal>("CostPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("LowStockAt")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<decimal>("SalePrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Products");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.ProgressRecord", b =>
@@ -992,6 +1450,118 @@ namespace GymManagement.Api.Data.Migrations
                     b.ToTable("ProgressRecords");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Refund", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("RefundedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RefundedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RefundedByUserId");
+
+                    b.HasIndex("GymId", "InvoiceId");
+
+                    b.ToTable("Refunds", t =>
+                        {
+                            t.HasCheckConstraint("CK_Refunds_Amount", "Amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.RefusedEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "At");
+
+                    b.HasIndex("GymId", "BranchId");
+
+                    b.HasIndex("GymId", "MemberId");
+
+                    b.ToTable("RefusedEntries");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.StockMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("HappenedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "ProductId");
+
+                    b.ToTable("StockMovements");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Trainer", b =>
                 {
                     b.Property<int>("Id")
@@ -1027,15 +1597,56 @@ namespace GymManagement.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<string>("Qualifications")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("Specialization")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WorkingHours")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
                     b.HasIndex("GymId", "BranchId");
 
                     b.ToTable("Trainers");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.TrainerAttendance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CheckInAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("CheckOutAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("GymId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrainerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GymId", "CheckInAt");
+
+                    b.HasIndex("GymId", "TrainerId");
+
+                    b.ToTable("TrainerAttendances");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.WorkoutExercise", b =>
@@ -1279,6 +1890,24 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("Trainer");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Employee", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("GymId", "BranchId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Equipment", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
@@ -1361,6 +1990,26 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("Branch");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.GymPayment", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", "Gym")
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Gym");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Holiday", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Invoice", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
@@ -1385,6 +2034,64 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("Member");
 
                     b.Navigation("Membership");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Lead", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("GymId", "BranchId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("GymId", "EmployeeId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("GymId", "MemberId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Leave", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("GymId", "EmployeeId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Trainer", "Trainer")
+                        .WithMany()
+                        .HasForeignKey("GymId", "TrainerId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Trainer");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Member", b =>
@@ -1483,7 +2190,41 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("ReceivedByUser");
                 });
 
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Payslip", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("GymId", "EmployeeId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Trainer", "Trainer")
+                        .WithMany()
+                        .HasForeignKey("GymId", "TrainerId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Trainer");
+                });
+
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Post", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Product", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
                         .WithMany()
@@ -1510,7 +2251,33 @@ namespace GymManagement.Api.Data.Migrations
                     b.Navigation("Member");
                 });
 
-            modelBuilder.Entity("GymManagement.Api.Data.Entities.Trainer", b =>
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Refund", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.AppUser", "RefundedByUser")
+                        .WithMany()
+                        .HasForeignKey("RefundedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("GymId", "InvoiceId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("RefundedByUser");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.RefusedEntry", b =>
                 {
                     b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
                         .WithMany()
@@ -1525,7 +2292,77 @@ namespace GymManagement.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GymManagement.Api.Data.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("GymId", "MemberId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Branch");
+
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.StockMovement", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Product", "Product")
+                        .WithMany("Movements")
+                        .HasForeignKey("GymId", "ProductId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Trainer", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("GymId", "BranchId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.TrainerAttendance", b =>
+                {
+                    b.HasOne("GymManagement.Api.Data.Entities.Gym", null)
+                        .WithMany()
+                        .HasForeignKey("GymId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymManagement.Api.Data.Entities.Trainer", "Trainer")
+                        .WithMany()
+                        .HasForeignKey("GymId", "TrainerId")
+                        .HasPrincipalKey("GymId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Trainer");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.WorkoutExercise", b =>
@@ -1585,6 +2422,11 @@ namespace GymManagement.Api.Data.Migrations
             modelBuilder.Entity("GymManagement.Api.Data.Entities.Equipment", b =>
                 {
                     b.Navigation("History");
+                });
+
+            modelBuilder.Entity("GymManagement.Api.Data.Entities.Product", b =>
+                {
+                    b.Navigation("Movements");
                 });
 
             modelBuilder.Entity("GymManagement.Api.Data.Entities.WorkoutPlan", b =>

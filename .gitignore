@@ -5,7 +5,11 @@ obj/
 .env
 .env.*
 TestResults/
+.env.example
+.env.example*
 GymManagement.Tests*
 GymManagement.Tests
 GymManagement.slnx
 GymManagement.slnx*
+Migrations/
+.gitignore
